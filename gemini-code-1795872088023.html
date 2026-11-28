@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGMHSS - Advanced OMR Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; padding: 20px; margin: 0; background-color: #f8fafc; color: #0f172a; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { margin: 0; color: #1e293b; font-size: 28px; }
+        .header p { margin: 5px 0 0 0; color: #64748b; font-size: 15px; }
+
+        .status { text-align: center; font-weight: bold; padding: 12px; background: #e0f2fe; color: #0369a1; border-radius: 6px; margin-bottom: 20px; border: 1px solid #bae6fd; font-size: 16px; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; max-width: 1400px; margin: auto; }
+        .panel { background: #ffffff; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; position: relative; }
+
+        .step-badge { position: absolute; top: -12px; left: -12px; background: #1e293b; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; border: 3px solid #f8fafc; }
+
+        .panel h2 { margin-top: 0; font-size: 18px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; color: #334155; }
+        .help-text { font-size: 12px; color: #64748b; margin-top: -5px; margin-bottom: 15px; display: block; }
+
+        label { display: block; margin-top: 15px; font-size: 13px; font-weight: 600; color: #475569; }
+        input[type="text"], input[type="date"], select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; background: #fff; transition: all 0.2s; }
+        input[type="text"]:focus, input[type="date"]:focus, select:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        input[type="file"] { margin-top: 5px; width: 100%; padding: 12px; border: 2px dashed #cbd5e1; border-radius: 6px; background: #f8fafc; cursor: pointer; }
+
+        .row { display: flex; gap: 15px; align-items: flex-end; }
+        .col { flex: 1; }
+
+        .key-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; background: #f1f5f9; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0; }
+        .key-item { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
+        .key-item label { margin: 0; font-size: 12px; font-weight: bold; width: 22px; text-align: right; color: #64748b; }
+        .key-item input { margin: 0; padding: 6px; width: 30px; text-align: center; text-transform: uppercase; font-weight: bold; font-size: 14px; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; }
+
+        .leaderboard-box { max-height: 280px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #f1f5f9; margin-top: 15px; }
+        .lb-item { background: #fff; padding: 12px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .lb-title { font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 5px; }
+        .lb-details { font-size: 13px; color: #475569; display: flex; justify-content: space-between; }
+        .lb-top { color: #16a34a; font-weight: bold; }
+
+        button { width: 100%; padding: 12px; margin-top: 15px; font-size: 15px; font-weight: bold; color: white; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        button:disabled { background: #94a3b8 !important; cursor: not-allowed; opacity: 0.7; }
+        .btn-blue { background: #2563eb; } .btn-blue:hover:not(:disabled) { background: #1d4ed8; }
+        .btn-green { background: #16a34a; } .btn-green:hover:not(:disabled) { background: #15803d; }
+        .btn-indigo { background: #4f46e5; } .btn-indigo:hover:not(:disabled) { background: #4338ca; }
+        .btn-cyan { background: #0891b2; } .btn-cyan:hover:not(:disabled) { background: #0e7490; }
+        .btn-red { background: #ef4444; } .btn-red:hover:not(:disabled) { background: #b91c1c; }
+        .btn-amber { background: #d97706; } .btn-amber:hover:not(:disabled) { background: #b45309; }
+
+        .score-display { font-size: 28px; font-weight: bold; color: #16a34a; text-align: center; margin-top: 20px; padding: 16px; background: #dcfce7; border-radius: 8px; border: 2px solid #bbf7d0; display: none; }
+        .score-meta { font-size: 13px; font-weight: 600; color: #14532d; margin-top: 6px; }
+        canvas, video { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 10px; background: #000; }
+        .hidden { display: none !important; }
+        .warning-box { background: #fffbeb; border: 1px solid #fde68a; padding: 10px; border-radius: 6px; margin-top: 15px; font-size: 13px; color: #92400e; }
+
+        .camera-container { position: relative; width: 100%; display: none; }
+        .camera-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 4px solid rgba(34, 197, 94, 0.5); box-sizing: border-box; pointer-events: none; border-radius: 6px; }
+        .lock-badge { position: absolute; top: 10px; left: 10px; background: rgba(15, 23, 42, 0.85); color: #fff; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; pointer-events: none; }
+        .toggle-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #334155; }
+        .batch-list { margin-top: 12px; max-height: 200px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; padding: 8px; font-size: 13px; }
+        .batch-row { display: flex; justify-content: space-between; align-items: center; background: #fff; border: 1px solid #e2e8f0; padding: 8px 10px; border-radius: 5px; margin-bottom: 6px; }
+
+        .flash-highlight { animation: flashBg 1s ease-out; }
+        @keyframes flashBg { 0% { background-color: #dcfce7; } 100% { background-color: #fff; } }
+
+        .feature-card {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 6px -1px rgba(34, 197, 94, 0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .feature-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2); }
+        .feature-content { flex: 1; }
+        .feature-title { color: #166534; font-size: 18px; font-weight: 800; margin: 0 0 8px 0; }
+        .feature-desc { color: #15803d; font-size: 14px; margin: 0; line-height: 1.5; }
+        .feature-btn { background: #16a34a; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; white-space: nowrap; margin-left: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>AGMHSS Assessment Portal</h1>
+        <p>Automated OMR Scanning &amp; Grading System (Deterministic Engine)</p>
+    </div>
+
+    <div id="statusMessage" class="status">Loading Vision Engine... Please wait.</div>
+
+    <div class="dashboard-grid">
+
+        <div class="panel">
+            <div class="step-badge">1</div>
+            <h2>Exam Setup &amp; Answer Key</h2>
+            <span class="help-text">Load a saved exam, type the key, or scan a teacher-filled answer sheet.</span>
+
+            <div style="background: #f1f5f9; padding: 15px; border-radius: 6px; border: 1px solid #cbd5e1; margin-bottom: 15px;">
+                <label style="margin-top: 0;">Load Cloud Exam (Enter Code)</label>
+                <div class="row">
+                    <div class="col" style="flex: 2;"><input type="text" id="examCode" placeholder="e.g., PHY-101"></div>
+                    <div class="col" style="flex: 1;"><button class="btn-cyan" style="margin-top: 5px;" onclick="loadExamFromCloud()">Load</button></div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col"><label>Exam Date</label><input type="date" id="examDate"></div>
+                <div class="col">
+                    <label>Total Questions</label>
+                    <select id="gradeQCount" onchange="generateAnswerKeyGrid()">
+                        <option value="10">10 Qs</option>
+                        <option value="20">20 Qs</option>
+                        <option value="25" selected>25 Qs</option>
+                        <option value="50">50 Qs</option>
+                        <option value="90">90 Qs</option>
+                        <option value="91-180">91-180 Qs</option>
+                    </select>
+                </div>
+            </div>
+
+            <label>Answer Key Grid (A-D)</label>
+            <div id="answerKeyGrid" class="key-grid"></div>
+
+            <div class="row">
+                <div class="col"><button class="btn-amber" onclick="triggerMasterKeyScan()">Scan Master Answer Sheet</button></div>
+                <div class="col"><button class="btn-indigo" onclick="saveExamToCloud()">Save Exam to Cloud</button></div>
+            </div>
+            <input type="file" id="masterKeyFileInput" accept="image/*" class="hidden" onchange="handleMasterKeyUpload(event)">
+        </div>
+
+        <div class="panel">
+            <div class="step-badge">2</div>
+            <h2>Generate Blank OMR Sheets</h2>
+            <span class="help-text">Default is <strong>Full A4</strong>. Switch to <strong>2-Up A5</strong> to print two half-sheets per A4 page.</span>
+
+            <label>Sheet Layout Mode</label>
+            <select id="sheetLayout" onchange="updateLayoutHint()">
+                <option value="full_a4" selected>Full A4 Sheet (1 Sheet per A4 Page - Recommended)</option>
+                <option value="two_a5">2-Up A5 Sheets (2 Half-Sheets per Landscape A4 Page)</option>
+            </select>
+
+            <label>Exam Header Name</label>
+            <input type="text" id="printExamName" value="AGMHSS Standard Exam">
+
+            <button class="btn-indigo" style="margin-top: 20px;" onclick="generateOMRPDF()">Download Printable PDF</button>
+
+            <div id="layoutNotice" class="warning-box">
+                <strong>Full A4 Mode:</strong> Keep all 4 corner black squares inside the frame when scanning.
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="step-badge">3</div>
+            <h2>Simple Point-and-Grade Scanner</h2>
+            <span class="help-text">Use continuous auto-capture live camera or select one or more photos at once.</span>
+
+            <div class="row" style="margin-bottom: 10px;">
+                <div class="col"><button class="btn-cyan" id="startCameraBtn" disabled>Start Live Camera</button></div>
+                <div class="col"><button class="btn-indigo" id="uploadModeBtn" disabled>Upload Photo(s)</button></div>
+            </div>
+
+            <div id="cameraView" class="camera-container">
+                <video id="videoElement" autoplay playsinline></video>
+                <div class="camera-overlay"></div>
+                <div id="lockBadge" class="lock-badge">Hold sheet steady inside frame...</div>
+                <div class="toggle-row">
+                    <input type="checkbox" id="autoCaptureToggle" checked>
+                    <label for="autoCaptureToggle" style="margin: 0; cursor: pointer;">Auto-Capture when all 4 corners stay steady</label>
+                </div>
+                <div class="row">
+                    <div class="col"><button id="captureBtn" class="btn-green">Capture Now</button></div>
+                    <div class="col"><button id="stopCameraBtn" class="btn-red">Stop Camera</button></div>
+                </div>
+            </div>
+
+            <div id="uploadView">
+                <span class="help-text">Select 1 or multiple OMR photos. Every scan uses the same deterministic rule.</span>
+                <input type="file" id="fileInput" accept="image/*" multiple disabled>
+                <button id="processBtn" class="btn-blue" disabled>Grade Selected Photo(s)</button>
+                <div id="batchResults" class="batch-list hidden"></div>
+            </div>
+
+            <div style="margin-top: 25px; border-top: 2px dashed #e2e8f0; padding-top: 18px;">
+                <div class="step-badge" style="top: inherit; margin-top: -33px;">4</div>
+                <h2>Verify &amp; Submit</h2>
+
+                <label>EMIS No (Auto-Detected)</label>
+                <input type="text" id="emisNo" placeholder="Waiting for scan..." style="background: #fef9c3; font-weight: bold; letter-spacing: 2px; text-align: center; font-size: 18px;">
+
+                <div class="row">
+                    <div class="col" style="flex: 2;"><label>Student Name</label><input type="text" id="studentName" placeholder="Required for Ledger"></div>
+                    <div class="col" style="flex: 1;"><label>Class</label><input type="text" id="studentClass" placeholder="e.g. 10"></div>
+                    <div class="col" style="flex: 1;"><label>Sec</label><input type="text" id="studentSection" placeholder="e.g. A"></div>
+                </div>
+
+                <div id="scoreResult" class="score-display">
+                    Score: <span id="finalScoreText">0</span> / <span id="totalScoreText">0</span>
+                    <div id="scoreBreakdown" class="score-meta"></div>
+                </div>
+
+                <button id="submitBtn" class="btn-green hidden">Save to Master Ledger</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Exam Leaderboard</h2>
+            <span class="help-text">Overview of recent exams and top scorers.</span>
+            <button class="btn-cyan" style="margin-bottom: 15px;" onclick="loadLeaderboard()">Refresh Leaderboard</button>
+            <div id="leaderboardBox" class="leaderboard-box">
+                <div style="text-align: center; color: #64748b; margin-top: 20px;">Fetching records...</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Download Reports</h2>
+            <span class="help-text">Pull data directly from the Master Ledger.</span>
+
+            <label>1. Class Marks Statement</label>
+            <div class="row">
+                <div class="col" style="flex: 2;"><input type="text" id="reportExamCode" placeholder="Enter Exam Code"></div>
+                <div class="col" style="flex: 1;"><button class="btn-cyan" style="margin-top: 5px;" onclick="printClassStatement()">Print Class</button></div>
+            </div>
+
+            <label style="margin-top: 25px;">2. Individual Student Report</label>
+            <div class="row">
+                <div class="col" style="flex: 2;"><input type="text" id="reportEmisNo" placeholder="Enter EMIS No"></div>
+                <div class="col" style="flex: 1;"><button class="btn-indigo" style="margin-top: 5px;" onclick="printStudentReport()">Print Student</button></div>
+            </div>
+        </div>
+
+        <div class="panel" style="grid-column: 1 / -1; max-width: 800px; margin: auto;">
+            <h2>AI Vision Output</h2>
+            <span class="help-text">Blue = EMIS | Green = Correct | Red = Wrong | Amber = Blank or Double-Marked</span>
+            <canvas id="canvasWarped"></canvas>
+            <canvas id="canvasInput" class="hidden"></canvas>
+            <canvas id="canvasAutoCheck" class="hidden"></canvas>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-content">
+                <h4 class="feature-title">Question Paper Generator</h4>
+                <p class="feature-desc">Create question papers and answer keys quickly with the AGMHSS Question Generator.</p>
+            </div>
+            <a href="https://agmhss.github.io/questions-generator/" target="_blank" class="feature-btn">Try it Now</a>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbys9uwuqhbB3wH9OZTGNq_zPX89pf_qgk6_VL0Vz4HKpszgVtFMuiDksxLVnRNJyjM/exec';
+        const EMIS_DIGITS = 10;
+        const WARP_W = 600;
+        const WARP_H = 840;
+
+        document.getElementById('examDate').valueAsDate = new Date();
+
+        function updateLayoutHint() {
+            const mode = document.getElementById('sheetLayout').value;
+            const notice = document.getElementById('layoutNotice');
+            if (mode === 'two_a5') {
+                notice.innerHTML = '<strong>2-Up A5 Mode:</strong> Cut the printed landscape A4 page along the center dashed line into two A5 sheets before scanning.';
+            } else {
+                notice.innerHTML = '<strong>Full A4 Mode:</strong> Keep all 4 corner black squares inside the frame when scanning.';
+            }
+        }
+
+        function getQParams() {
+            const val = document.getElementById('gradeQCount').value;
+            if (val === '91-180') return { total: 90, start: 91 };
+            return { total: parseInt(val, 10), start: 1 };
+        }
+
+        function generateAnswerKeyGrid() {
+            const container = document.getElementById('answerKeyGrid');
+            const { total, start } = getQParams();
+            container.innerHTML = '';
+            for (let i = 0; i < total; i++) {
+                const qNum = start + i;
+                container.innerHTML += `<div class="key-item"><label>${qNum}.</label><input type="text" id="ans_${qNum}" maxlength="1" oninput="this.value = this.value.toUpperCase().replace(/[^A-D]/g, '')"></div>`;
+            }
+        }
+
+        function readAnswerKeyFromUI() {
+            const { total, start } = getQParams();
+            const key = [];
+            for (let i = 0; i < total; i++) {
+                const qNum = start + i;
+                const val = document.getElementById(`ans_${qNum}`).value.trim().toUpperCase();
+                if (!val) return { error: `Answer Key is missing an answer for Q${qNum}.` };
+                key.push(val);
+            }
+            return { key };
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            generateAnswerKeyGrid();
+            updateLayoutHint();
+            loadLeaderboard();
+        });
+
+        async function autoFillStudentDetails(emis) {
+            if (!emis || emis.includes('?') || emis.includes('!')) return;
+            document.getElementById('studentName').value = 'Fetching data...';
+            document.getElementById('studentClass').value = '...';
+            document.getElementById('studentSection').value = '...';
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getStudent&emisNo=${encodeURIComponent(emis)}`);
+                const data = await response.json();
+                if (data.error) {
+                    document.getElementById('studentName').value = '';
+                    document.getElementById('studentClass').value = '';
+                    document.getElementById('studentSection').value = '';
+                    document.getElementById('studentName').placeholder = 'New student. Enter name.';
+                } else {
+                    const nameField = document.getElementById('studentName');
+                    nameField.value = data.name || '';
+                    document.getElementById('studentClass').value = data.studentClass || '';
+                    document.getElementById('studentSection').value = data.section || '';
+                    nameField.classList.remove('flash-highlight');
+                    void nameField.offsetWidth;
+                    nameField.classList.add('flash-highlight');
+                }
+            } catch (error) {
+                document.getElementById('studentName').value = '';
+                document.getElementById('studentClass').value = '';
+                document.getElementById('studentSection').value = '';
+            }
+        }
+
+        document.getElementById('emisNo').addEventListener('blur', (e) => {
+            const val = e.target.value.trim();
+            if (val.length > 0) autoFillStudentDetails(val);
+        });
+
+        // ==========================================
+        // 1. PDF GENERATOR (FULL A4 DEFAULT + 2-UP A5)
+        // ==========================================
+        function getSheetSpec(layoutMode) {
+            if (layoutMode === 'two_a5') {
+                return {
+                    w: 148.5, h: 210,
+                    markerInsetX: 11, markerInsetY: 11,
+                    markerSpanX: 126.5, markerSpanY: 188,
+                    titleY: 22, examY: 32, nameY: 41, classY: 50,
+                    emisTitleX: 90, emisTitleY: 32, emisStartX: 90, emisStartY: 36, emisColGap: 4.3, emisRowGap: 3.9,
+                    qStartY: 84, qLeftX: 12, maxRowsLow: 25, colGapLow: 56, rowGapLow: 4.5,
+                    maxRowsHigh: 30, colGapHigh: 39, rowGapHigh: 3.8
+                };
+            }
+            // Full A4 Portrait (210mm x 297mm)
+            return {
+                w: 210, h: 297,
+                markerInsetX: 14, markerInsetY: 14,
+                markerSpanX: 182, markerSpanY: 269,
+                titleY: 28, examY: 40, nameY: 50, classY: 60,
+                emisTitleX: 122, emisTitleY: 40, emisStartX: 122, emisStartY: 45, emisColGap: 6.4, emisRowGap: 5.2,
+                qStartY: 105, qLeftX: 16, maxRowsLow: 25, colGapLow: 82, rowGapLow: 6.2,
+                maxRowsHigh: 30, colGapHigh: 57, rowGapHigh: 5.2
+            };
+        }
+
+        function drawSingleSheetToPDF(doc, offsetX, offsetY, spec, examName, total, start) {
+            const mSize = 8;
+            const halfM = mSize / 2;
+            doc.setFillColor(0, 0, 0);
+            const corners = [
+                [offsetX + spec.markerInsetX - halfM, offsetY + spec.markerInsetY - halfM],
+                [offsetX + spec.markerInsetX + spec.markerSpanX - halfM, offsetY + spec.markerInsetY - halfM],
+                [offsetX + spec.markerInsetX - halfM, offsetY + spec.markerInsetY + spec.markerSpanY - halfM],
+                [offsetX + spec.markerInsetX + spec.markerSpanX - halfM, offsetY + spec.markerInsetY + spec.markerSpanY - halfM]
+            ];
+            corners.forEach(([x, y]) => doc.rect(x, y, mSize, mSize, 'F'));
+
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.text('AGMHSS Patteeswaram', offsetX + spec.w / 2, offsetY + spec.titleY, { align: 'center' });
+
+            doc.setFontSize(10.5);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Exam: ${examName}`, offsetX + spec.qLeftX, offsetY + spec.examY);
+            doc.text('Name: ________________________', offsetX + spec.qLeftX, offsetY + spec.nameY);
+            doc.text('Class / Sec: ___________________', offsetX + spec.qLeftX, offsetY + spec.classY);
+
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'bold');
+            doc.text('EMIS No:', offsetX + spec.emisTitleX, offsetY + spec.emisTitleY);
+            doc.setFont('helvetica', 'normal');
+            const bubbleR = spec.w > 180 ? 2.4 : 1.8;
+            for (let c = 0; c < EMIS_DIGITS; c++) {
+                for (let r = 0; r < 10; r++) {
+                    const bx = offsetX + spec.emisStartX + (c * spec.emisColGap);
+                    const by = offsetY + spec.emisStartY + (r * spec.emisRowGap);
+                    doc.circle(bx, by, bubbleR, 'S');
+                    doc.setFontSize(spec.w > 180 ? 6.5 : 5.5);
+                    doc.text(String(r), bx - 0.8, by + 0.9);
+                }
+            }
+
+            const maxRows = total > 50 ? spec.maxRowsHigh : spec.maxRowsLow;
+            const colSpacing = total > 50 ? spec.colGapHigh : spec.colGapLow;
+            const rowSpacing = total > 50 ? spec.rowGapHigh : spec.rowGapLow;
+            const qR = spec.w > 180 ? 2.5 : 2.0;
+            const optGap = spec.w > 180 ? 7.4 : 5.5;
+
+            for (let i = 1; i <= total; i++) {
+                const qLabel = start + i - 1;
+                const index = i - 1;
+                const col = Math.floor(index / maxRows);
+                const row = index % maxRows;
+                const qx = offsetX + spec.qLeftX + (col * colSpacing);
+                const qy = offsetY + spec.qStartY + (row * rowSpacing);
+
+                doc.setFontSize(total > 50 ? 8.5 : 9.5);
+                doc.text(`${qLabel}.`, qx, qy + 1.2);
+
+                ['A', 'B', 'C', 'D'].forEach((opt, idx) => {
+                    const bx = qx + (spec.w > 180 ? 11 : 8.5) + (idx * optGap);
+                    doc.circle(bx, qy, qR, 'S');
+                    doc.setFontSize(spec.w > 180 ? 6 : 5);
+                    doc.text(opt, bx - 1.1, qy + 0.9);
+                });
+            }
+        }
+
+        function generateOMRPDF() {
+            const { jsPDF } = window.jspdf;
+            const layoutMode = document.getElementById('sheetLayout').value;
+            const examName = document.getElementById('printExamName').value || 'AGMHSS Exam';
+            const rawQVal = document.getElementById('gradeQCount').value;
+            const { total, start } = getQParams();
+
+            if (layoutMode === 'two_a5') {
+                const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+                doc.setLineDashPattern([3, 3], 0);
+                doc.line(148.5, 0, 148.5, 210);
+                doc.setLineDashPattern([], 0);
+                const spec = getSheetSpec('two_a5');
+                drawSingleSheetToPDF(doc, 0, 0, spec, examName, total, start);
+                drawSingleSheetToPDF(doc, 148.5, 0, spec, examName, total, start);
+                doc.save(`AGMHSS_2xA5_OMR_${rawQVal}Q.pdf`);
+            } else {
+                const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+                const spec = getSheetSpec('full_a4');
+                drawSingleSheetToPDF(doc, 0, 0, spec, examName, total, start);
+                doc.save(`AGMHSS_FullA4_OMR_${rawQVal}Q.pdf`);
+            }
+        }
+
+        // ==========================================
+        // 2. DETERMINISTIC VISION ENGINE
+        // ==========================================
+        const canvasInput = document.getElementById('canvasInput');
+        const ctxInput = canvasInput.getContext('2d', { willReadFrequently: true });
+        const canvasAutoCheck = document.getElementById('canvasAutoCheck');
+        const ctxAutoCheck = canvasAutoCheck.getContext('2d', { willReadFrequently: true });
+        const videoElement = document.getElementById('videoElement');
+
+        let openCvReady = false;
+        let calculatedScore = 0;
+        let activeTotalQuestions = 0;
+        let videoStream = null;
+        let autoLoopTimer = null;
+        let lastStableSignature = null;
+        let stableFramesCount = 0;
+        let lastGradedSignature = null;
+        let scanningMasterKey = false;
+
+        function onOpenCvReady() {
+            openCvReady = true;
+            const status = document.getElementById('statusMessage');
+            status.innerText = 'Vision Engine Ready. Set Answer Key and scan or upload OMR sheets.';
+            status.style.backgroundColor = '#dcfce7';
+            status.style.color = '#166534';
+            status.style.borderColor = '#bbf7d0';
+            document.getElementById('startCameraBtn').disabled = false;
+            document.getElementById('uploadModeBtn').disabled = false;
+            document.getElementById('fileInput').disabled = false;
+        }
+
+        function playConfirmationTone() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.value = 0.08;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.12);
+            } catch (_) {}
+        }
+
+        function mmToWarpPx(x_mm, y_mm, spec) {
+            const nx = (x_mm - spec.markerInsetX) / spec.markerSpanX;
+            const ny = (y_mm - spec.markerInsetY) / spec.markerSpanY;
+            const padX = 40;
+            const padY = 56;
+            return {
+                x: Math.round(padX + nx * (WARP_W - padX * 2)),
+                y: Math.round(padY + ny * (WARP_H - padY * 2))
+            };
+        }
+
+        function getEmisNoCoords(spec) {
+            const cols = [];
+            for (let c = 0; c < EMIS_DIGITS; c++) {
+                const colBubbles = [];
+                for (let r = 0; r < 10; r++) {
+                    colBubbles.push({
+                        label: String(r),
+                        ...mmToWarpPx(spec.emisStartX + (c * spec.emisColGap), spec.emisStartY + (r * spec.emisRowGap), spec)
+                    });
+                }
+                cols.push(colBubbles);
+            }
+            return cols;
+        }
+
+        function getQuestionCoords(qNum, totalQs, spec) {
+            const maxRows = totalQs > 50 ? spec.maxRowsHigh : spec.maxRowsLow;
+            const colSpacing = totalQs > 50 ? spec.colGapHigh : spec.colGapLow;
+            const rowSpacing = totalQs > 50 ? spec.rowGapHigh : spec.rowGapLow;
+            const optGap = spec.w > 180 ? 7.4 : 5.5;
+            const optOffset = spec.w > 180 ? 11 : 8.5;
+
+            const index = qNum - 1;
+            const col = Math.floor(index / maxRows);
+            const row = index % maxRows;
+            const qx = spec.qLeftX + (col * colSpacing);
+            const qy = spec.qStartY + (row * rowSpacing);
+
+            return ['A', 'B', 'C', 'D'].map((lbl, idx) => ({
+                label: lbl,
+                ...mmToWarpPx(qx + optOffset + (idx * optGap), qy, spec)
+            }));
+        }
+
+        // Quadrant-locked fiducial detector: picks 1 marker per quadrant (TL, TR, BL, BR)
+        function findQuadrantCorners(grayMat) {
+            const rows = grayMat.rows;
+            const cols = grayMat.cols;
+            const blurred = new cv.Mat();
+            const thresh = new cv.Mat();
+            const contours = new cv.MatVector();
+            const hierarchy = new cv.Mat();
+
+            cv.GaussianBlur(grayMat, blurred, new cv.Size(5, 5), 0);
+            cv.adaptiveThreshold(blurred, thresh, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 25, 10);
+            cv.findContours(thresh, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+            const minDim = Math.max(8, Math.round(Math.min(rows, cols) * 0.015));
+            const maxDim = Math.round(Math.min(rows, cols) * 0.14);
+            const buckets = { tl: [], tr: [], bl: [], br: [] };
+
+            for (let i = 0; i < contours.size(); i++) {
+                const cnt = contours.get(i);
+                const rect = cv.boundingRect(cnt);
+                if (rect.width < minDim || rect.height < minDim || rect.width > maxDim || rect.height > maxDim) {
+                    cnt.delete();
+                    continue;
+                }
+                const ar = rect.width / rect.height;
+                if (ar < 0.7 || ar > 1.4) {
+                    cnt.delete();
+                    continue;
+                }
+                const area = cv.contourArea(cnt);
+                const fillRatio = area / (rect.width * rect.height);
+                if (fillRatio < 0.62) {
+                    cnt.delete();
+                    continue;
+                }
+
+                const cx = rect.x + rect.width / 2;
+                const cy = rect.y + rect.height / 2;
+                const candidate = { x: cx, y: cy, area, w: rect.width, h: rect.height };
+
+                if (cx < cols * 0.5 && cy < rows * 0.5) buckets.tl.push(candidate);
+                else if (cx >= cols * 0.5 && cy < rows * 0.5) buckets.tr.push(candidate);
+                else if (cx < cols * 0.5 && cy >= rows * 0.5) buckets.bl.push(candidate);
+                else buckets.br.push(candidate);
+
+                cnt.delete();
+            }
+
+            blurred.delete();
+            thresh.delete();
+            contours.delete();
+            hierarchy.delete();
+
+            const picked = [];
+            for (const key of ['tl', 'tr', 'bl', 'br']) {
+                if (buckets[key].length === 0) return null;
+                // Choose candidate closest to outer corner of its quadrant, weighted by solid area
+                buckets[key].sort((a, b) => b.area - a.area);
+                picked.push(buckets[key][0]);
+            }
+
+            // Order strictly: [TL, TR, BR, BL]
+            return [
+                picked[0].x, picked[0].y,
+                picked[1].x, picked[1].y,
+                picked[3].x, picked[3].y,
+                picked[2].x, picked[2].y
+            ];
+        }
+
+        // Deterministic relative-darkness bubble classifier on warped grayscale image
+        function classifyBubbleGroup(warpedGray, coordsList, radiusPx) {
+            const scores = coordsList.map(pt => {
+                const x0 = Math.max(0, pt.x - radiusPx);
+                const y0 = Math.max(0, pt.y - radiusPx);
+                const w = Math.min(warpedGray.cols - x0, radiusPx * 2);
+                const h = Math.min(warpedGray.rows - y0, radiusPx * 2);
+                if (w <= 2 || h <= 2) return { label: pt.label, darkness: 0 };
+
+                const roi = warpedGray.roi(new cv.Rect(x0, y0, w, h));
+                let darkCount = 0;
+                let totalCount = 0;
+                const data = roi.data;
+                for (let i = 0; i < data.length; i++) {
+                    totalCount++;
+                    if (data[i] < 125) darkCount++;
+                }
+                roi.delete();
+                return { label: pt.label, darkness: totalCount > 0 ? darkCount / totalCount : 0 };
+            });
+
+            const sorted = [...scores].sort((a, b) => b.darkness - a.darkness);
+            const best = sorted[0];
+            const second = sorted[1] || { darkness: 0 };
+
+            const minDarkness = 0.28;
+            const doubleMarkGap = 0.10;
+
+            if (best.darkness < minDarkness) {
+                return { status: 'blank', label: '?', scores };
+            }
+            if (second.darkness >= minDarkness && (best.darkness - second.darkness) < doubleMarkGap) {
+                return { status: 'double', label: '!', scores };
+            }
+            return { status: 'marked', label: best.label, scores };
+        }
+
+        function gradeCurrentCanvas(overrideKeyArray = null) {
+            if (!openCvReady) return { ok: false, error: 'Vision engine is still loading.' };
+
+            const layoutMode = document.getElementById('sheetLayout').value;
+            const spec = getSheetSpec(layoutMode);
+            const { total, start } = getQParams();
+
+            let answerKey = overrideKeyArray;
+            if (!answerKey) {
+                const check = readAnswerKeyFromUI();
+                if (check.error) return { ok: false, error: check.error };
+                answerKey = check.key;
+            }
+
+            const src = cv.imread('canvasInput');
+            const gray = new cv.Mat();
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY, 0);
+
+            const corners = findQuadrantCorners(gray);
+            if (!corners) {
+                src.delete();
+                gray.delete();
+                return { ok: false, error: 'Could not detect all 4 corner black squares. Keep all 4 corners visible.' };
+            }
+
+            const padX = 40;
+            const padY = 56;
+            const srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, corners);
+            const dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+                padX, padY,
+                WARP_W - padX, padY,
+                WARP_W - padX, WARP_H - padY,
+                padX, WARP_H - padY
+            ]);
+            const M = cv.getPerspectiveTransform(srcTri, dstTri);
+            const warped = new cv.Mat();
+            const warpedGray = new cv.Mat();
+            cv.warpPerspective(src, warped, M, new cv.Size(WARP_W, WARP_H));
+            cv.cvtColor(warped, warpedGray, cv.COLOR_RGBA2GRAY, 0);
+
+            // EMIS detection
+            let emisStr = '';
+            const emisCols = getEmisNoCoords(spec);
+            emisCols.forEach(colBubbles => {
+                const res = classifyBubbleGroup(warpedGray, colBubbles, 7);
+                const digit = res.status === 'marked' ? res.label : (res.status === 'double' ? '!' : '?');
+                emisStr += digit;
+                colBubbles.forEach(pt => {
+                    const isPicked = pt.label === digit;
+                    cv.circle(
+                        warped,
+                        new cv.Point(pt.x, pt.y),
+                        isPicked ? 5 : 2,
+                        isPicked ? new cv.Scalar(59, 130, 246, 255) : new cv.Scalar(180, 180, 180, 255),
+                        -1
+                    );
+                });
+            });
+
+            // Question grading
+            let score = 0;
+            let blanks = 0;
+            let doubleMarks = 0;
+            const detectedAnswers = [];
+            const bubbleRadius = total > 50 ? 5 : 7;
+
+            for (let i = 1; i <= total; i++) {
+                const opts = getQuestionCoords(i, total, spec);
+                const res = classifyBubbleGroup(warpedGray, opts, bubbleRadius);
+                detectedAnswers.push(res.label);
+
+                if (res.status === 'blank') blanks++;
+                if (res.status === 'double') doubleMarks++;
+
+                const isCorrect = res.status === 'marked' && res.label === answerKey[i - 1];
+                if (isCorrect) score++;
+
+                opts.forEach(pt => {
+                    let color = new cv.Scalar(190, 190, 190, 255);
+                    let r = 2;
+                    if (res.status === 'marked' && pt.label === res.label) {
+                        color = isCorrect ? new cv.Scalar(34, 197, 94, 255) : new cv.Scalar(239, 68, 68, 255);
+                        r = 5;
+                    } else if (res.status === 'double' && pt.label === res.label) {
+                        color = new cv.Scalar(245, 158, 11, 255);
+                        r = 4;
+                    }
+                    cv.circle(warped, new cv.Point(pt.x, pt.y), r, color, -1);
+                });
+            }
+
+            cv.imshow('canvasWarped', warped);
+
+            src.delete();
+            gray.delete();
+            srcTri.delete();
+            dstTri.delete();
+            M.delete();
+            warped.delete();
+            warpedGray.delete();
+
+            return {
+                ok: true,
+                emisNo: emisStr,
+                score,
+                total,
+                blanks,
+                doubleMarks,
+                detectedAnswers,
+                signature: `${emisStr}|${detectedAnswers.join('')}`
+            };
+        }
+
+        function applyGradeResultToUI(res, isAutoCapture = false) {
+            activeTotalQuestions = res.total;
+            calculatedScore = res.score;
+
+            document.getElementById('emisNo').value = res.emisNo;
+            if (!res.emisNo.includes('?') && !res.emisNo.includes('!')) {
+                autoFillStudentDetails(res.emisNo);
+            }
+
+            document.getElementById('finalScoreText').innerText = res.score;
+            document.getElementById('totalScoreText').innerText = res.total;
+            document.getElementById('scoreBreakdown').innerText =
+                `Blanks: ${res.blanks} | Double-marked: ${res.doubleMarks}`;
+            document.getElementById('scoreResult').style.display = 'block';
+            document.getElementById('submitBtn').classList.remove('hidden');
+
+            if (isAutoCapture) {
+                playConfirmationTone();
+            } else {
+                document.getElementById('scoreResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        // Scan a teacher-filled Master Answer Sheet once to populate the Answer Key Grid
+        function triggerMasterKeyScan() {
+            if (!openCvReady) {
+                alert('Vision engine is still loading.');
+                return;
+            }
+            scanningMasterKey = true;
+            document.getElementById('masterKeyFileInput').value = '';
+            document.getElementById('masterKeyFileInput').click();
+        }
+
+        function handleMasterKeyUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = img.width > 1400 ? 1400 / img.width : 1;
+                    canvasInput.width = Math.round(img.width * scale);
+                    canvasInput.height = Math.round(img.height * scale);
+                    ctxInput.drawImage(img, 0, 0, canvasInput.width, canvasInput.height);
+
+                    const { total, start } = getQParams();
+                    const dummyKey = Array(total).fill('A');
+                    const res = gradeCurrentCanvas(dummyKey);
+                    scanningMasterKey = false;
+                    if (!res.ok) {
+                        alert(res.error);
+                        return;
+                    }
+                    let filledCount = 0;
+                    for (let i = 0; i < total; i++) {
+                        const qNum = start + i;
+                        const box = document.getElementById(`ans_${qNum}`);
+                        const ans = res.detectedAnswers[i];
+                        if (ans === 'A' || ans === 'B' || ans === 'C' || ans === 'D') {
+                            box.value = ans;
+                            filledCount++;
+                        } else {
+                            box.value = '';
+                        }
+                    }
+                    alert(`Master key scanned: filled ${filledCount} of ${total} questions. Review any blank boxes before saving.`);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ==========================================
+        // 3. LIVE CAMERA (CONTINUOUS AUTO-CAPTURE) & BATCH UPLOAD
+        // ==========================================
+        document.getElementById('startCameraBtn').addEventListener('click', async () => {
+            document.getElementById('uploadView').style.display = 'none';
+            document.getElementById('cameraView').style.display = 'block';
+            lastStableSignature = null;
+            stableFramesCount = 0;
+            lastGradedSignature = null;
+
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+                });
+                videoElement.srcObject = videoStream;
+                startAutoCaptureLoop();
+            } catch (err) {
+                alert('Camera access denied or unavailable. Use Upload Photo(s) instead.');
+                stopCamera();
+            }
+        });
+
+        function startAutoCaptureLoop() {
+            stopAutoCaptureLoop();
+            autoLoopTimer = setInterval(() => {
+                if (!videoStream || videoElement.readyState < 2 || !openCvReady) return;
+                const autoEnabled = document.getElementById('autoCaptureToggle').checked;
+                const badge = document.getElementById('lockBadge');
+
+                const checkW = 320;
+                const checkH = 240;
+                canvasAutoCheck.width = checkW;
+                canvasAutoCheck.height = checkH;
+                ctxAutoCheck.drawImage(videoElement, 0, 0, checkW, checkH);
+
+                if (!autoEnabled) {
+                    badge.innerText = 'Manual capture mode';
+                    return;
+                }
+
+                const frameMat = cv.imread('canvasAutoCheck');
+                const frameGray = new cv.Mat();
+                cv.cvtColor(frameMat, frameGray, cv.COLOR_RGBA2GRAY, 0);
+                const corners = findQuadrantCorners(frameGray);
+                frameMat.delete();
+                frameGray.delete();
+
+                if (!corners) {
+                    stableFramesCount = 0;
+                    lastStableSignature = null;
+                    badge.innerText = 'Align all 4 corner squares in view...';
+                    return;
+                }
+
+                const quantized = corners.map(v => Math.round(v / 14)).join(',');
+                if (quantized === lastStableSignature) {
+                    stableFramesCount++;
+                } else {
+                    lastStableSignature = quantized;
+                    stableFramesCount = 1;
+                }
+
+                badge.innerText = `Corners locked (${stableFramesCount}/3 steady)...`;
+
+                if (stableFramesCount >= 3) {
+                    stableFramesCount = 0;
+                    canvasInput.width = videoElement.videoWidth;
+                    canvasInput.height = videoElement.videoHeight;
+                    ctxInput.drawImage(videoElement, 0, 0, canvasInput.width, canvasInput.height);
+
+                    const res = gradeCurrentCanvas();
+                    if (res.ok && res.signature !== lastGradedSignature) {
+                        lastGradedSignature = res.signature;
+                        applyGradeResultToUI(res, true);
+                        badge.innerText = `Graded: ${res.score}/${res.total} (Move to next sheet)`;
+                    }
+                }
+            }, 350);
+        }
+
+        function stopAutoCaptureLoop() {
+            if (autoLoopTimer) {
+                clearInterval(autoLoopTimer);
+                autoLoopTimer = null;
+            }
+        }
+
+        function stopCamera() {
+            stopAutoCaptureLoop();
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            videoElement.srcObject = null;
+            document.getElementById('cameraView').style.display = 'none';
+            document.getElementById('uploadView').style.display = 'block';
+        }
+
+        document.getElementById('stopCameraBtn').addEventListener('click', stopCamera);
+        document.getElementById('uploadModeBtn').addEventListener('click', stopCamera);
+
+        document.getElementById('captureBtn').addEventListener('click', () => {
+            if (!videoStream || videoElement.readyState < 2) return;
+            canvasInput.width = videoElement.videoWidth;
+            canvasInput.height = videoElement.videoHeight;
+            ctxInput.drawImage(videoElement, 0, 0, canvasInput.width, canvasInput.height);
+            const res = gradeCurrentCanvas();
+            if (!res.ok) {
+                alert(res.error);
+                return;
+            }
+            lastGradedSignature = res.signature;
+            applyGradeResultToUI(res, false);
+        });
+
+        let queuedFiles = [];
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            queuedFiles = Array.from(e.target.files || []);
+            document.getElementById('processBtn').disabled = queuedFiles.length === 0;
+        });
+
+        function loadFileToInputCanvas(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = img.width > 1400 ? 1400 / img.width : 1;
+                        canvasInput.width = Math.round(img.width * scale);
+                        canvasInput.height = Math.round(img.height * scale);
+                        ctxInput.drawImage(img, 0, 0, canvasInput.width, canvasInput.height);
+                        resolve();
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        document.getElementById('processBtn').addEventListener('click', async () => {
+            if (queuedFiles.length === 0) return;
+            const check = readAnswerKeyFromUI();
+            if (check.error) {
+                alert(check.error);
+                return;
+            }
+
+            const batchBox = document.getElementById('batchResults');
+            batchBox.innerHTML = '';
+            batchBox.classList.remove('hidden');
+
+            let lastGood = null;
+            for (const file of queuedFiles) {
+                await loadFileToInputCanvas(file);
+                const res = gradeCurrentCanvas(check.key);
+                const row = document.createElement('div');
+                row.className = 'batch-row';
+                if (res.ok) {
+                    lastGood = res;
+                    row.innerHTML = `<span><strong>${file.name}</strong> (EMIS: ${res.emisNo})</span><strong>${res.score}/${res.total}</strong>`;
+                } else {
+                    row.innerHTML = `<span><strong>${file.name}</strong></span><span style="color:#dc2626;">${res.error}</span>`;
+                }
+                batchBox.appendChild(row);
+            }
+
+            if (lastGood) {
+                applyGradeResultToUI(lastGood, false);
+            }
+        });
+
+        function resetScanner() {
+            document.getElementById('fileInput').value = '';
+            queuedFiles = [];
+            lastGradedSignature = null;
+            document.getElementById('processBtn').disabled = true;
+            document.getElementById('emisNo').value = '';
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentClass').value = '';
+            document.getElementById('studentSection').value = '';
+            document.getElementById('scoreResult').style.display = 'none';
+            document.getElementById('submitBtn').classList.add('hidden');
+            ctxInput.clearRect(0, 0, canvasInput.width, canvasInput.height);
+            const canvasWarped = document.getElementById('canvasWarped');
+            canvasWarped.getContext('2d').clearRect(0, 0, canvasWarped.width, canvasWarped.height);
+        }
+
+        // ==========================================
+        // 4. CLOUD & REPORTS
+        // ==========================================
+        async function saveExamToCloud() {
+            const code = document.getElementById('examCode').value;
+            const name = document.getElementById('printExamName').value;
+            const rawQVal = document.getElementById('gradeQCount').value;
+            if (!code) {
+                alert('Please enter an Exam Code in Step 1 to save.');
+                return;
+            }
+            const check = readAnswerKeyFromUI();
+            if (check.error) {
+                alert(check.error);
+                return;
+            }
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'saveExam',
+                        examCode: code,
+                        examName: name,
+                        totalQuestions: rawQVal,
+                        answerKey: check.key.join(',')
+                    }),
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+                });
+                alert('Exam Key saved to the cloud.');
+            } catch (error) {
+                alert('Failed to save Exam Key.');
+            }
+        }
+
+        async function loadExamFromCloud() {
+            const code = document.getElementById('examCode').value;
+            if (!code) {
+                alert('Please enter an Exam Code to load.');
+                return;
+            }
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getExam&examCode=${encodeURIComponent(code)}`);
+                const data = await response.json();
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+                document.getElementById('printExamName').value = data.examName;
+                document.getElementById('gradeQCount').value = data.totalQuestions;
+                generateAnswerKeyGrid();
+                const { start } = getQParams();
+                const keyArray = data.answerKey.split(',');
+                for (let i = 0; i < keyArray.length; i++) {
+                    const qNum = start + i;
+                    const box = document.getElementById(`ans_${qNum}`);
+                    if (box) box.value = keyArray[i];
+                }
+                alert(`Exam ${code} loaded.`);
+            } catch (error) {
+                alert('Failed to load Exam.');
+            }
+        }
+
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('submitBtn');
+            const emisNo = document.getElementById('emisNo').value;
+            const name = document.getElementById('studentName').value;
+            if (!emisNo || emisNo.includes('?') || emisNo.includes('!')) {
+                alert('Verify the EMIS No before saving.');
+                return;
+            }
+            if (!name) {
+                alert('Enter the Student Name.');
+                return;
+            }
+
+            btn.innerText = 'Saving Data...';
+            btn.disabled = true;
+            const payload = {
+                action: 'saveScore',
+                emisNo,
+                name,
+                studentClass: document.getElementById('studentClass').value,
+                section: document.getElementById('studentSection').value,
+                examDate: document.getElementById('examDate').value,
+                examCode: document.getElementById('examCode').value,
+                score: calculatedScore
+            };
+
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    btn.innerText = 'Saved';
+                    btn.style.background = '#065f46';
+                    setTimeout(() => {
+                        btn.innerText = 'Save to Master Ledger';
+                        btn.disabled = false;
+                        btn.style.background = '';
+                        resetScanner();
+                        loadLeaderboard();
+                    }, 1500);
+                } else {
+                    throw new Error();
+                }
+            } catch (error) {
+                alert('Failed to save score.');
+                btn.innerText = 'Save to Master Ledger';
+                btn.disabled = false;
+            }
+        });
+
+        async function loadLeaderboard() {
+            const box = document.getElementById('leaderboardBox');
+            box.innerHTML = '<div style="text-align: center; color: #64748b; margin-top: 20px;">Fetching records...</div>';
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getLeaderboard`);
+                const data = await response.json();
+                if (!data || data.length === 0) {
+                    box.innerHTML = '<div style="text-align: center; color: #64748b; margin-top: 20px;">No exams recorded yet.</div>';
+                    return;
+                }
+                box.innerHTML = '';
+                data.forEach(ex => {
+                    box.innerHTML += `
+                        <div class="lb-item">
+                            <div class="lb-title">${ex.examCode} : ${ex.examName}</div>
+                            <div class="lb-details">
+                                <span><b>Class:</b> ${ex.classSec}</span>
+                                <span class="lb-top">${ex.topScorer} (${ex.topScore})</span>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch (e) {
+                box.innerHTML = '<div style="text-align: center; color: #ef4444; margin-top: 20px;">Error loading leaderboard.</div>';
+            }
+        }
+
+        async function printClassStatement() {
+            const code = document.getElementById('reportExamCode').value;
+            if (!code) {
+                alert('Enter an Exam Code.');
+                return;
+            }
+            try {
+                const response = await fetch(`${SCRIPT_URL}?examCode=${encodeURIComponent(code)}`);
+                const data = await response.json();
+                if (!data || data.length === 0) {
+                    alert('No data found.');
+                    return;
+                }
+                const win = window.open('', '_blank');
+                let html = `<html><head><title>Marks Statement - ${code}</title><style>body{font-family:sans-serif; padding:20px;} table{width:100%; border-collapse:collapse; margin-top:20px;} th,td{border:1px solid #000; padding:8px; text-align:center;} th{background:#f2f2f2;}</style></head><body><h2 style="text-align:center;">AGMHSS Patteeswaram</h2><h4 style="text-align:center;">Class Marks Statement: ${code}</h4><table><tr><th>EMIS No</th><th>Name</th><th>Class &amp; Sec</th><th>Score</th></tr>`;
+                data.forEach(r => {
+                    html += `<tr><td>${r['EMIS No']}</td><td>${r['Name']}</td><td>${r['Class']} - ${r['Section']}</td><td><b>${r['Score']}</b></td></tr>`;
+                });
+                html += '</table></body></html>';
+                win.document.write(html);
+                win.document.close();
+                setTimeout(() => win.print(), 500);
+            } catch (e) {
+                alert('Error fetching report.');
+            }
+        }
+
+        async function printStudentReport() {
+            const emisNo = document.getElementById('reportEmisNo').value;
+            if (!emisNo) {
+                alert('Enter an EMIS No.');
+                return;
+            }
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getStudent&emisNo=${encodeURIComponent(emisNo)}`);
+                const sData = await response.json();
+                const response2 = await fetch(`${SCRIPT_URL}?emisNo=${encodeURIComponent(emisNo)}`);
+                const data = await response2.json();
+                if (!data || data.length === 0) {
+                    alert('No data found.');
+                    return;
+                }
+                const win = window.open('', '_blank');
+                let html = `<html><head><title>Student Report - ${emisNo}</title><style>body{font-family:sans-serif; padding:20px;} table{width:100%; border-collapse:collapse; margin-top:20px;} th,td{border:1px solid #000; padding:10px; text-align:center;} th{background:#f8fafc;} .header-box { border: 2px solid #000; padding: 15px; margin-bottom: 20px; border-radius: 8px;}</style></head><body><h2 style="text-align:center;">AGMHSS Patteeswaram</h2><h3 style="text-align:center;">Student Progress Report</h3><div class="header-box"><strong>EMIS No:</strong> ${emisNo} &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; <strong>Name:</strong> ${sData.name || 'Unknown'} &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; <strong>Class:</strong> ${sData.studentClass || ''}-${sData.section || ''}</div><table><tr><th>Exam Date</th><th>Exam Code</th><th>Score</th></tr>`;
+                let totalScore = 0;
+                data.forEach(r => {
+                    html += `<tr><td>${r['Exam Date'].split('T')[0]}</td><td>${r['Exam Code']}</td><td><b>${r['Score']}</b></td></tr>`;
+                    totalScore += Number(r['Score']);
+                });
+                html += `<tr><td colspan="2" style="text-align:right;"><b>Average Score:</b></td><td><b>${(totalScore / data.length).toFixed(1)}</b></td></tr></table></body></html>`;
+                win.document.write(html);
+                win.document.close();
+                setTimeout(() => win.print(), 500);
+            } catch (e) {
+                alert('Error fetching report.');
+            }
+        }
+    </script>
+    <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady();" type="text/javascript"></script>
+</body>
+</html>
